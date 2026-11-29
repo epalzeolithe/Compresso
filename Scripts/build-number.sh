@@ -9,9 +9,9 @@ set -e
 state="${PROJECT_DIR}/.build-number"
 plist="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
 
-hash=$(cd "$PROJECT_DIR" && find Compresso -type f \
-    \( -name '*.swift' -o -name 'Info.plist' -o -name '*.xcstrings' -o -name '*.entitlements' \) -print0 \
-    | sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)
+hash=$(cd "$PROJECT_DIR" && find Compresso Compresso.xcodeproj/project.xcproj Scripts \
+    -type f ! -name .DS_Store ! -name '*.xcuserstate' ! -path '*/xcuserdata/*' -print0 \
+    | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)
 
 last_hash=""
 number=0
