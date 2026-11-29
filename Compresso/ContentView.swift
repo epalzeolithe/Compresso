@@ -43,6 +43,7 @@ struct ContentView: View {
         } isTargeted: { isDropTargeted = $0 }
         .inspector(isPresented: $showInspector) {
             SettingsPanel()
+                .environment(model)
                 .inspectorColumnWidth(min: 300, ideal: 330, max: 420)
         }
         .searchable(text: $search, placement: .toolbar, prompt: "Filtrer")
@@ -51,6 +52,7 @@ struct ContentView: View {
         .toolbar { toolbar }
         .sheet(item: $model.detailItem) { item in
             VideoDetailView(item: item)
+                .environment(model)
         }
     }
 
