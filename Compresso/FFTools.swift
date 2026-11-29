@@ -31,11 +31,18 @@ nonisolated enum FFTools {
         return try await withCheckedThrowingContinuation { continuation in
             let group = DispatchGroup()
             // Les deux pipes sont vidés en parallèle pour qu'un tampon plein ne bloque pas le processus.
+            // `readabilityHandler` plutôt qu'une lecture bloquante : avec de nombreuses vignettes en parallèle,
+            // les lectures bloquantes épuisaient le pool de threads de Dispatch (limite de 64).
             for (pipe, isError) in [(out, false), (err, true)] {
                 group.enter()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    collected.set(pipe.fileHandleForReading.readDataToEndOfFile(), isError: isError)
-                    group.leave()
+                pipe.fileHandleForReading.readabilityHandler = { handle in
+                    let data = handle.availableData
+                    if data.isEmpty {
+                        handle.readabilityHandler = nil
+                        group.leave()
+                    } else {
+                        collected.append(data, isError: isError)
+                    }
                 }
             }
             process.terminationHandler = { p in
@@ -48,8 +55,10 @@ nonisolated enum FFTools {
                 try process.run()
             } catch {
                 process.terminationHandler = nil
-                try? out.fileHandleForWriting.close()
-                try? err.fileHandleForWriting.close()
+                for pipe in [out, err] {
+                    pipe.fileHandleForReading.readabilityHandler = nil
+                    try? pipe.fileHandleForWriting.close()
+                }
                 continuation.resume(throwing: error)
             }
         }
@@ -96,8 +105,8 @@ private nonisolated final class CollectedOutput: @unchecked Sendable {
     var stdout: Data { lock.withLock { out } }
     var stderr: Data { lock.withLock { err } }
 
-    func set(_ data: Data, isError: Bool) {
-        lock.withLock { if isError { err = data } else { out = data } }
+    func append(_ data: Data, isError: Bool) {
+        lock.withLock { if isError { err.append(data) } else { out.append(data) } }
     }
 }
 
@@ -123,6 +132,25 @@ nonisolated final class FFmpegProcess: @unchecked Sendable {
     init() {
         (progress, continuation) = AsyncStream.makeStream(of: FFProgress.self, bufferingPolicy: .bufferingNewest(1))
     }
+
+    /// Temps CPU cumulé (utilisateur + système) consommé par ffmpeg, en secondes ; nil avant le lancement.
+    var cpuTime: TimeInterval? {
+        let pid = process.processIdentifier
+        guard pid > 0 else { return nil }
+        var usage = rusage_info_v2()
+        let result = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+        }
+        guard result == 0 else { return nil }
+        return Double(usage.ri_user_time + usage.ri_system_time) * Self.machTimeToSeconds
+    }
+
+    /// Les temps de rusage sont en unités mach (≠ nanosecondes sur Apple Silicon).
+    private static let machTimeToSeconds: Double = {
+        var timebase = mach_timebase_info()
+        mach_timebase_info(&timebase)
+        return Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000
+    }()
 
     /// Dernières lignes d'erreur de ffmpeg (message d'échec).
     var errorTail: String {

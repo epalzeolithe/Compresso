@@ -511,6 +511,7 @@ final class AppModel {
         item.progress = 0
         item.fps = 0
         item.speed = 0
+        item.cpuUsage = 0
         item.currentSize = 0
         item.startedAt = .now
         item.finishedAt = nil
@@ -534,6 +535,20 @@ final class AppModel {
             }
         }
 
+        // Charge CPU : temps CPU consommé par ffmpeg entre deux relevés, divisé par le temps écoulé.
+        let cpuTask = Task {
+            var last: (cpu: TimeInterval, date: Date)?
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let cpu = job.cpuTime else { continue }
+                let now = Date.now
+                if let last, now > last.date {
+                    item.cpuUsage = max(0, (cpu - last.cpu) / now.timeIntervalSince(last.date))
+                }
+                last = (cpu, now)
+            }
+        }
+
         var status: Int32 = -1
         var launchError: String?
         do {
@@ -541,7 +556,9 @@ final class AppModel {
         } catch {
             launchError = error.localizedDescription
         }
+        cpuTask.cancel()
         await progressTask.value
+        item.cpuUsage = 0
         currentJob = nil
         currentTempURL = nil
         item.finishedAt = .now
@@ -590,6 +607,12 @@ final class AppModel {
                 try fm.removeItem(at: destination)
             }
             try fm.moveItem(at: temp, to: destination)
+            // Le fichier temporaire « .nom… » reçoit le drapeau caché (UF_HIDDEN), qui survit au renommage :
+            // sans ce nettoyage, la vidéo apparaît grisée dans le Finder et n'est pas synchronisée par iCloud Drive.
+            var visible = URLResourceValues()
+            visible.isHidden = false
+            var finalURL = destination
+            try? finalURL.setResourceValues(visible)
         } catch {
             try? fm.removeItem(at: temp)
             item.status = .failed("Écriture impossible : \(error.localizedDescription)")
@@ -649,6 +672,7 @@ final class AppModel {
         item.progress = 0.42
         item.speed = 1.84
         item.fps = 46
+        item.cpuUsage = 7.6
         item.currentSize = 268_000_000
         currentItem = item
     }

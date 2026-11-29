@@ -38,6 +38,8 @@ final class VideoItem: Identifiable {
     var progress: Double = 0
     var fps: Double = 0
     var speed: Double = 0
+    /// Charge CPU de ffmpeg, en cœurs occupés (2,5 = 250 % dans le Moniteur d'activité).
+    var cpuUsage: Double = 0
     var currentSize: Int64 = 0
     var startedAt: Date?
     var finishedAt: Date?

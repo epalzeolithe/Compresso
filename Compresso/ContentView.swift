@@ -19,8 +19,18 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !model.items.isEmpty {
-                BottomBar()
+            VStack(spacing: 0) {
+                if !model.items.isEmpty {
+                    BottomBar()
+                }
+                // Numéro de build, discret, pour savoir quelle version tourne (rapports de crash).
+                Text(BuildInfo.stamp)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 4)
             }
         }
         .overlay {

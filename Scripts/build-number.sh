@@ -9,7 +9,7 @@ set -e
 state="${PROJECT_DIR}/.build-number"
 plist="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
 
-hash=$(cd "$PROJECT_DIR" && find MyApp -type f \
+hash=$(cd "$PROJECT_DIR" && find Compresso -type f \
     \( -name '*.swift' -o -name 'Info.plist' -o -name '*.xcstrings' -o -name '*.entitlements' \) -print0 \
     | sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)
 

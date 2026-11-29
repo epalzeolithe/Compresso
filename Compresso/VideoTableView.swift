@@ -66,7 +66,7 @@ struct VideoTableView: View {
             model.items.sort(using: order)
         }
         .contextMenu(forSelectionType: VideoItem.ID.self) { ids in
-            ItemContextMenu(items: model.items.filter { ids.contains($0.id) })
+            ItemContextMenu(model: model, items: model.items.filter { ids.contains($0.id) })
         } primaryAction: { ids in
             model.open(model.items.filter { ids.contains($0.id) }.map(\.url))
         }
@@ -334,8 +334,10 @@ struct Badge: View {
 
 // MARK: - Menu contextuel
 
+/// Le modèle est passé explicitement : le menu est hébergé hors de la hiérarchie de la fenêtre
+/// et n'hérite pas toujours de l'environnement (crash « No Observable object of type AppModel found »).
 private struct ItemContextMenu: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let items: [VideoItem]
 
     var body: some View {

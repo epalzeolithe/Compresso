@@ -15,7 +15,7 @@ struct BottomBar: View {
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 22))
         .padding(.horizontal, 14)
-        .padding(.bottom, 12)
+        .padding(.bottom, 2)
         .animation(.smooth, value: model.isRunning)
     }
 }
@@ -173,12 +173,17 @@ private struct BatchProgressPanel: View {
             Stat(title: "Restant", value: model.currentRemaining().map(Fmt.remaining) ?? "calcul…")
             Stat(title: "Vitesse", value: item.speed > 0 ? String(format: "×%.2f", item.speed) : "—",
                  detail: item.fps > 0 ? String(format: "%.0f i/s", item.fps) : nil)
+            Stat(title: "CPU", value: item.cpuUsage > 0 ? "\(Int((item.cpuUsage * 100).rounded())) %" : "—",
+                 detail: item.cpuUsage > 0 ? "\(Fmt.percent(item.cpuUsage / Double(Self.cores))) de \(Self.cores) cœurs" : nil)
+                .help("Charge de ffmpeg, comme dans le Moniteur d'activité (100 % = un cœur)")
             Stat(title: "Taille projetée",
                  value: item.progress > 0.03 ? Fmt.bytes(Int64(Double(item.currentSize) / item.progress)) : "—",
                  detail: "écrit : \(Fmt.bytes(item.currentSize))")
             controls
         }
     }
+
+    private static let cores = ProcessInfo.processInfo.activeProcessorCount
 
     private func transformLabel(_ plan: ConversionPlan) -> String {
         let v = plan.info.video
