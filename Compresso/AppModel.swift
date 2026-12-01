@@ -28,6 +28,10 @@ final class AppModel {
     var profile: EncodingProfile { didSet { save(profile, key: Keys.profile) } }
     var output: OutputOptions { didSet { save(output, key: Keys.output) } }
     var customProfiles: [NamedProfile] { didSet { save(customProfiles, key: Keys.customProfiles) } }
+    /// Gain minimal estimé (en %, 0 à 100) pour qu'une vidéo soit convertie ; en dessous, elle est ignorée.
+    var gainThreshold: Double {
+        didSet { UserDefaults.standard.set(gainThreshold, forKey: Keys.gainThreshold) }
+    }
     var toolsDirectory: String? {
         didSet { UserDefaults.standard.set(toolsDirectory, forKey: Keys.toolsDirectory); locateTools() }
     }
@@ -65,6 +69,7 @@ final class AppModel {
         static let output = "outputOptions"
         static let customProfiles = "customProfiles"
         static let toolsDirectory = "toolsDirectory"
+        static let gainThreshold = "gainThreshold"
     }
 
     init() {
@@ -73,6 +78,7 @@ final class AppModel {
         output = Self.load(OutputOptions.self, key: Keys.output) ?? OutputOptions()
         customProfiles = Self.load([NamedProfile].self, key: Keys.customProfiles) ?? []
         toolsDirectory = defaults.string(forKey: Keys.toolsDirectory)
+        gainThreshold = defaults.object(forKey: Keys.gainThreshold) as? Double ?? 20
         locateTools()
     }
 
@@ -288,6 +294,21 @@ final class AppModel {
         return Int64(Double(plan.estimatedSize) * calibrationFactor)
     }
 
+    /// Vrai si le gain estimé (nul ou négatif compris) est inférieur au seuil : la vidéo n'est pas convertie.
+    /// Calculé à la volée, donc le slider met la liste à jour en direct sans toucher aux cases cochées.
+    func isBelowThreshold(_ item: VideoItem) -> Bool {
+        guard item.status == .pending, let info = item.info, info.size > 0,
+              let estimate = estimatedSize(for: item) else { return false }
+        let gainPercent = (1 - Double(estimate) / Double(info.size)) * 100
+        // « Aucun gain » (≤ 3 %, comme dans la colonne d'estimation) est toujours ignoré, même à 0 %.
+        return gainPercent <= 3 || gainPercent < gainThreshold
+    }
+
+    /// Vidéo cochée, en attente et dont le gain atteint le seuil.
+    func isQueued(_ item: VideoItem) -> Bool {
+        item.isChecked && item.status == .pending && item.info != nil && !isBelowThreshold(item)
+    }
+
     var calibrationFactor: Double {
         guard let entry = calibration[profile.calibrationKey], entry.count > 0 else { return 1 }
         return min(max(exp(entry.ratioLogSum / Double(entry.count)), 0.3), 3)
@@ -316,7 +337,7 @@ final class AppModel {
     /// quand l'original est conservé dans ce cas.
     var pendingTotals: Totals {
         var totals = Totals()
-        for item in items where item.isChecked && item.status == .pending {
+        for item in items where isQueued(item) {
             guard let info = item.info, let estimate = estimatedSize(for: item) else { continue }
             totals.count += 1
             totals.originalSize += info.size
@@ -374,7 +395,7 @@ final class AppModel {
             // La file est relue à chaque fichier : on peut cocher, décocher ou ajouter des vidéos en cours de route.
             while !stopRequested {
                 while isPaused && !stopRequested { try? await Task.sleep(for: .milliseconds(250)) }
-                guard !stopRequested, let next = items.first(where: { $0.isChecked && $0.status == .pending && $0.info != nil })
+                guard !stopRequested, let next = items.first(where: { isQueued($0) })
                 else { break }
                 await convert(next)
             }

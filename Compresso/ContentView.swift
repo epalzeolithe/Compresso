@@ -83,6 +83,21 @@ struct ContentView: View {
             }
             .disabled(model.items.isEmpty)
             .help("Cocher, décocher, nettoyer la liste")
+            Button("Vider la liste", systemImage: "trash") { model.clear() }
+                .disabled(model.items.isEmpty || model.isRunning)
+                .help("Retirer toutes les vidéos de la liste")
+        }
+        ToolbarItem {
+            @Bindable var model = model
+            HStack(spacing: 6) {
+                Text("Gain min.").font(.caption).foregroundStyle(.secondary)
+                Slider(value: $model.gainThreshold, in: 0...100, step: 1)
+                    .frame(width: 120)
+                Text("\(Int(model.gainThreshold)) %")
+                    .font(.caption).monospacedDigit()
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .help("Les vidéos dont le gain estimé est inférieur à ce seuil sont ignorées")
         }
         ToolbarItem {
             Button("Réglages", systemImage: "sidebar.trailing") { showInspector.toggle() }

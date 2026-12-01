@@ -19,7 +19,7 @@ struct VideoTableView: View {
             .width(22)
 
             TableColumn("Vidéo", value: \.sortName) { item in
-                NameCell(item: item)
+                NameCell(model: model, item: item)
             }
             .width(min: 200, ideal: 260)
 
@@ -51,12 +51,12 @@ struct VideoTableView: View {
             .width(min: 70, ideal: 84)
 
             TableColumn("Après compression") { item in
-                EstimateCell(item: item)
+                EstimateCell(model: model, item: item)
             }
             .width(min: 120, ideal: 140)
 
             TableColumn("État", value: \.sortStatus) { item in
-                StatusCell(item: item)
+                StatusCell(model: model, item: item)
             }
             .width(min: 96, ideal: 118)
         }
@@ -98,8 +98,10 @@ private struct CheckCell: View {
     }
 }
 
+/// Les cellules qui lisent le modèle le reçoivent explicitement : celles d'un Table n'héritent pas
+/// toujours de l'environnement (crash « No Observable object of type AppModel found »).
 private struct NameCell: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let item: VideoItem
 
     var body: some View {
@@ -225,7 +227,7 @@ private struct AudioCell: View {
 
 /// Taille estimée (ou réelle une fois converti) et gain correspondant.
 private struct EstimateCell: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let item: VideoItem
 
     var body: some View {
@@ -238,7 +240,7 @@ private struct EstimateCell: View {
             sizeLine(size: projected, original: original, prefix: "≈ ", isFinal: false)
         } else if let estimate = model.estimatedSize(for: item) {
             sizeLine(size: estimate, original: original, prefix: "~ ", isFinal: false)
-                .opacity(item.isChecked ? 1 : 0.5)
+                .opacity(item.isChecked && !model.isBelowThreshold(item) ? 1 : 0.5)
         } else {
             Text("—")
         }
@@ -279,7 +281,7 @@ private struct EstimateCell: View {
 }
 
 private struct StatusCell: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let item: VideoItem
 
     var body: some View {
@@ -289,6 +291,9 @@ private struct StatusCell: View {
                 Label("Illisible", systemImage: "xmark.octagon").foregroundStyle(.secondary)
             } else if item.isProbing {
                 Text("Analyse…").foregroundStyle(.secondary)
+            } else if item.isChecked, model.isBelowThreshold(item) {
+                Label("Ignorée", systemImage: "minus.circle").foregroundStyle(.tertiary)
+                    .help("Gain estimé inférieur au seuil de \(Int(model.gainThreshold)) %")
             } else if item.isChecked {
                 Label("En attente", systemImage: "clock").foregroundStyle(.secondary)
             } else {

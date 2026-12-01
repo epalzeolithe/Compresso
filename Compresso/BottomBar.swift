@@ -7,7 +7,7 @@ struct BottomBar: View {
     var body: some View {
         Group {
             if model.isRunning {
-                BatchProgressPanel()
+                BatchProgressPanel(model: model)
             } else {
                 SummaryPanel()
             }
@@ -122,8 +122,10 @@ struct Stat: View {
 }
 
 /// Suivi d'un batch en cours : fichier courant et ensemble.
+/// Le modèle est passé explicitement : le contenu du TimelineView est évalué hors du corps de la vue
+/// et ne retrouve pas toujours l'environnement (crash « No Observable object of type AppModel found »).
 private struct BatchProgressPanel: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -176,6 +178,7 @@ private struct BatchProgressPanel: View {
             Stat(title: "CPU", value: item.cpuUsage > 0 ? "\(Int((item.cpuUsage * 100).rounded())) %" : "—",
                  detail: item.cpuUsage > 0 ? "\(Fmt.percent(item.cpuUsage / Double(Self.cores))) de \(Self.cores) cœurs" : nil)
                 .help("Charge de ffmpeg, comme dans le Moniteur d'activité (100 % = un cœur)")
+            Stat(title: "Taille actuelle", value: Fmt.bytes(item.sourceSize))
             Stat(title: "Taille projetée",
                  value: item.progress > 0.03 ? Fmt.bytes(Int64(Double(item.currentSize) / item.progress)) : "—",
                  detail: "écrit : \(Fmt.bytes(item.currentSize))")
