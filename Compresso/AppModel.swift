@@ -194,10 +194,17 @@ final class AppModel {
             var next = 0
             func addNext() {
                 guard next < urls.count else { return }
-                let index = next, url = urls[index]
+                let index = next, url = urls[index], item = newItems[index]
                 next += 1
                 group.addTask {
-                    do { return (index, .success(try await FFTools.probe(url, ffprobe: ffprobe))) } catch { return (index, .failure(error)) }
+                    do {
+                        try await FFTools.ensureLocal(url) { await MainActor.run { item.isDownloading = true } }
+                        await MainActor.run { item.isDownloading = false }
+                        return (index, .success(try await FFTools.probe(url, ffprobe: ffprobe)))
+                    } catch {
+                        await MainActor.run { item.isDownloading = false }
+                        return (index, .failure(error))
+                    }
                 }
             }
             for _ in 0..<6 { addNext() }

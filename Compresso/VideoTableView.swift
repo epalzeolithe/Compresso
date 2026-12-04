@@ -289,6 +289,8 @@ private struct StatusCell: View {
         case .pending:
             if item.probeError != nil {
                 Label("Illisible", systemImage: "xmark.octagon").foregroundStyle(.secondary)
+            } else if item.isDownloading {
+                Label("Téléchargement iCloud…", systemImage: "icloud.and.arrow.down").foregroundStyle(.secondary)
             } else if item.isProbing {
                 Text("Analyse…").foregroundStyle(.secondary)
             } else if item.isChecked, model.isBelowThreshold(item) {

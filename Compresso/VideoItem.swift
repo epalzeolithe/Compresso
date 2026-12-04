@@ -29,6 +29,8 @@ final class VideoItem: Identifiable {
     var info: VideoInfo?
     var probeError: String?
     var isProbing = true
+    /// Fichier iCloud en cours de téléchargement avant son analyse.
+    var isDownloading = false
     /// Remarque affichée sous le nom (ex. « Déjà compressée »).
     var note: String?
     var thumbnail: NSImage?

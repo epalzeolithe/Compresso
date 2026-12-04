@@ -72,6 +72,23 @@ nonisolated enum FFTools {
         return parts.count > 2 ? String(parts[2]) : String(line)
     }
 
+    /// Fichier iCloud Drive pas encore (entièrement) téléchargé ? Déclenche le téléchargement et attend qu'il soit
+    /// terminé : lire un fichier partiel avec ffprobe bloquait l'analyse même une fois le téléchargement fini.
+    /// `onWait` est appelé une fois, si une attente est nécessaire.
+    static func ensureLocal(_ url: URL, onWait: @Sendable () async -> Void) async throws {
+        func status() -> URLUbiquitousItemDownloadingStatus? {
+            (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus
+        }
+        guard let first = status(), first != .current else { return }
+        await onWait()
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        while let current = status(), current != .current {
+            try Task.checkCancellation()
+            guard FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileNoSuchFile) }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
     static func probe(_ url: URL, ffprobe: URL) async throws -> VideoInfo {
         let result = try await output(of: ffprobe, arguments: [
             "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", url.path,
