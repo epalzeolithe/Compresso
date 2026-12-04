@@ -81,9 +81,20 @@ nonisolated enum FFTools {
         }
         guard let first = status(), first != .current else { return }
         await onWait()
+        // Deux déclencheurs : la demande explicite (qui échoue parfois sans rien dire) et une lecture coordonnée,
+        // qui force le fournisseur de fichiers à rapatrier le contenu et ne rend la main qu'une fois le fichier local.
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        Task.detached {
+            var error: NSError?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &error) { _ in }
+        }
+        var lastRequest = ContinuousClock.now
         while let current = status(), current != .current {
             try Task.checkCancellation()
+            if ContinuousClock.now - lastRequest > .seconds(10), current == .notDownloaded {
+                lastRequest = .now
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            }
             guard FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileNoSuchFile) }
             try await Task.sleep(for: .milliseconds(500))
         }
